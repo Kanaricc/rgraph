@@ -85,7 +85,7 @@ rgraph edit 2 --file revised-plan.yaml
 rgraph show 2 --text-only > node.yaml
 ```
 
-`add` and `edit` validate the complete plan before writing. `edit` replaces the entire plan; keep detailed results in the experiment directory. Invalid plans return `invalid_plan` (exit code 2) without changing the database. Original YAML formatting is preserved. The tool stores only the current text and timestamps, without revision history. `show --text-only` outputs the node text exactly as stored, without adding a trailing newline, and cannot be combined with `--json`.
+`add` and `edit` validate the complete plan before writing. `edit` replaces the entire plan; keep detailed results in the experiment directory. Invalid plans return `invalid_plan` (exit code 2) without changing the database. Original YAML formatting is preserved in storage. By default, `show` formats plans as block-style YAML with indented lists and literal blocks for long or multiline strings; historical text that is not a YAML mapping is displayed unchanged. The tool stores only the current text and timestamps, without revision history. `show --text-only` outputs the node text exactly as stored, without adding a trailing newline, and cannot be combined with `--json`.
 
 ### Experiment plan structure
 
@@ -151,7 +151,7 @@ Memory values are finite numbers in GiB; fractions are allowed. Booleans and num
 
 Paths must be normalized POSIX absolute paths without a machine prefix, `~`, variables, wildcards, `.` or `..` components, repeated slashes, or trailing slashes except `/`. Directory declarations cover all descendants. Within a machine, paths cannot repeat or contain one another, including across the two permission lists: read-only `/data` and read-write `/data/output` conflict. Declare narrower input paths instead. `/data/a` and `/data/abc` do not conflict. Paths may refer to files or directories that do not exist yet.
 
-Validation checks declarations, not whether the experiment is scientifically sound or executable. It does not connect to machines, check path existence, resolve symbolic links, allocate resources, or enforce permissions. Invalid plans return `invalid_plan` (exit code 2) with the offending field or conflicting paths. The plan does not replace the separate `conclusion` and `code_dir` fields. Existing stored text remains readable without automatic conversion; new plans and subsequent text edits must use version 2. Original YAML formatting and existing display/export behavior are preserved. Database schema version remains 4.
+Validation checks declarations, not whether the experiment is scientifically sound or executable. It does not connect to machines, check path existence, resolve symbolic links, allocate resources, or enforce permissions. Invalid plans return `invalid_plan` (exit code 2) with the offending field or conflicting paths. The plan does not replace the separate `conclusion` and `code_dir` fields. Existing stored text remains readable without automatic conversion; new plans and subsequent text edits must use version 2. Original YAML formatting is preserved in storage, `show --text-only`, and JSON/export output; default `show` formats the plan for readability. Database schema version remains 4.
 
 ### Conclusions and experiment code directories
 

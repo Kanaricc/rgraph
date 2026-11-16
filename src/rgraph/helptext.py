@@ -136,7 +136,8 @@ VALUE 必须是 [0,1] 内的有限数，拒绝 NaN、无穷大和越界值（退
 示例：
   rgraph clear-value 2
 """),
-    "show": ("查看节点全文、结论、实验目录、价值统计和全部相邻边。", """默认展示文本详情，边包含 observation 和 action；目录不会重新校验。
+    "show": ("查看节点全文、结论、实验目录、价值统计和全部相邻边。", """默认将计划格式化为分行缩进的 YAML，长文本和多行文本使用 | 块；不改写存储内容。
+历史非 YAML 对象文本原样显示。边包含 observation 和 action；目录不会重新校验。
 --json 返回完整节点字段、subtree_value、descendant_count、
 scored_descendant_count，以及 incoming/outgoing 边数组。
 --text-only 仅原样输出 text，不额外添加换行，不能与 --json 同用。

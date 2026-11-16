@@ -199,6 +199,32 @@ def plan_title(text):
     return preview(text)
 
 
+class PlanDumper(yaml.SafeDumper):
+    def increase_indent(self, flow=False, indentless=False):
+        return super().increase_indent(flow, indentless=False)
+
+
+def _represent_plan_string(dumper, value):
+    style = "|" if "\n" in value or len(value) > 80 else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
+
+
+PlanDumper.add_representer(str, _represent_plan_string)
+
+
+def format_plan(text):
+    try:
+        plan = yaml.load(text, Loader=PlanLoader)
+    except yaml.YAMLError:
+        return text
+    if not isinstance(plan, dict):
+        return text
+    return yaml.dump(
+        plan, Dumper=PlanDumper, allow_unicode=True, sort_keys=False,
+        default_flow_style=False, indent=2, width=88,
+    ).rstrip("\n")
+
+
 def display_width(text):
     return sum(0 if unicodedata.combining(char) else
                2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
@@ -301,7 +327,7 @@ def render(result, args):
         print(f"Created:            {result['created_at']}")
         print(f"Updated:            {result['updated_at']}")
         print(f"Code directory:     {result['code_dir'] if result['code_dir'] is not None else '—'}")
-        print("\nText:\n" + result["text"])
+        print("\nText:\n" + format_plan(result["text"]))
         print("\nConclusion:\n" + (result["conclusion"] if result["conclusion"] is not None else "—"))
         for label, key in (("Incoming", "incoming"), ("Outgoing", "outgoing")):
             print(f"\n{label}:")
