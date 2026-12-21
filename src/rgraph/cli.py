@@ -74,7 +74,7 @@ def parser():
     milestone_commands = milestone.add_subparsers(dest="milestone_command", required=True)
     milestone_add = add_subcommand(milestone_commands, ("milestone", "add"))
     milestone_add.add_argument("id", metavar="ID", help="实验 id")
-    milestone_add.add_argument("title", metavar="TITLE", help="要交付的关键结果，不写做法或尝试")
+    milestone_add.add_argument("title", metavar="TITLE", help="可判断是否达成的结果条件，不写做法、尝试或产出物")
     milestone_add.add_argument("--effort", type=int, default=0, metavar="N",
                                help="允许的最大失败次数：>= 0，或 -1（不达目的誓不罢休）；默认 0")
     milestone_start = add_subcommand(milestone_commands, ("milestone", "start"))
