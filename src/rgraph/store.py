@@ -39,9 +39,11 @@ AGENTS_TEMPLATE = """# rgraph 实验工作目录
 
 只在本实验的 `working_dirs` 内读写，其他目录视为只读。
 
-milestone 是必须交付的关键结果，只描述需要达到的结果，不说明如何做；不要把一次尝试或一种方案写成 milestone。
+milestone 是必须交付的关键结果。title 必须写成可判断是否达成的结果条件（例如「X 指标达到 Y」），不写做法、一次尝试或任务/产出物（如「产出测量数据」「搭脚本」）。
 
 每个 milestone 有 effort，表示允许的最大失败次数：0 表示只尝试一次，失败就放弃并停下任务等用户；-1 表示不达目的誓不罢休。一个达成 milestone 的方案整体失败后，算一次失败。
+
+consensus 只记录用户和 agent 明确讨论并同意的共识点；agent 不得单方面写入自己假设的共识。
 
 开始一个 milestone 时，用 `rgraph milestone start {experiment_id} <N>` 标记为进行中。
 
@@ -49,7 +51,7 @@ milestone 是必须交付的关键结果，只描述需要达到的结果，不�
 
 - 写入状态、结论和交接手册：`rgraph milestone complete {experiment_id} <N> --status success|failed --conclusion "<简要结论>" --handoff <交接手册路径>`；结果与预期有重大区别时状态算 failed。
 - 没干完、要交给下一个 agent 时，标记为暂停并留下 handoff：`rgraph milestone pause {experiment_id} <N> --handoff <交接手册路径>`。
-- 追加新共识：`rgraph consensus add {experiment_id} "<共识点>"`
+- 追加新共识（仅限用户已确认的）：`rgraph consensus add {experiment_id} "<共识点>"`
 - 追加下一阶段里程碑：`rgraph milestone add {experiment_id} "<标题>" --effort <最大失败次数>`
 """
 

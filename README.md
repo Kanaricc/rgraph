@@ -43,10 +43,11 @@ The store defaults to `~/.rgraph` and can be changed with `--store DIR` or `RGRA
 
 Each milestone has `title`, `effort`, `status`, `conclusion` (short string), and `handoff` (path to a markdown handoff document).
 
-- `title` describes the result to deliver, not the method or a single attempt.
+- `title` must describe a checkable result condition (for example `metric X reaches Y`), not a method, task, artifact, or single attempt.
 - `effort` is the allowed number of failures: an integer >= 0, or -1 for no limit. `0` means one attempt; after a failure, stop and wait for the user. A scheme that tries to reach the milestone and fails as a whole counts as one failure.
 - `status` is one of `not_started`, `active`, `paused`, `success`, `failed`; a result that differs substantially from expectation counts as `failed`. `paused` means an unfinished milestone handed to another agent.
 - `conclusion` must be `null` unless the status is `success` or `failed`, and is required there. `handoff` is required for `success` and `failed`, allowed for `active` and `paused`, and must be `null` for `not_started`.
+- `consensus` only records points the user and the agent explicitly agreed on; an agent must not add its own assumptions.
 
 Validation is structural: required fields, types, non-empty text, id format and date. Working directories and handoff paths are normalized to absolute paths; their existence is not checked. Handoff content, resource estimates, and the read-only convention outside `working_dirs` are prompt-level conventions, not enforced by the tool.
 

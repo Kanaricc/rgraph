@@ -13,11 +13,12 @@ slug 以字母开头，只含小写字母、数字和单个连字符；<store>/<
   description   大致的实验描述
   working_dirs  可读写的工作目录列表；其他目录只读（prompt 约定，不强制）
   resources     资源估计，自由 {名称: 文本} 映射，例如 time、network
-  consensus     用户与 agent 达成的共识点列表
+  consensus     用户与 agent 明确达成一致的共识点列表；不得单方面写入
   milestones    有序的关键结果节点列表
 
 milestone 字段：
-  title         要交付的关键结果，只描述结果，不写做法或一次尝试
+  title         必须描述可判断是否达成的结果条件（如「X 指标达到 Y」）；
+                不写做法、一次尝试或任务/产出物（如「产出测量数据」）
   effort        允许的最大失败次数：>= 0 的整数，或 -1（不达目的誓不罢休）；
                 0 表示只尝试一次，失败就放弃并停下任务等用户
   status        not_started / active / paused / success / failed
@@ -74,9 +75,9 @@ COMMANDS = {
                 目录不存在时会创建；没有 AGENTS.md 时会写入使用说明。
   resources     可选。资源估计 {名称: 文本}，例如 time: 2–3 天、network: 约 200 MB。
                 默认只做粗略估计，用户要求时再做严格估计。
-  consensus     可选。初始共识点字符串列表。
+  consensus     可选。初始共识点字符串列表；只写用户已确认的共识点。
   milestones    可选。里程碑列表，每项只允许：
-                  title   必填，要交付的关键结果，只写结果，不写做法或尝试
+                  title   必填，可判断是否达成的结果条件；不写做法、尝试或任务/产出物
                   effort  可选，允许的最大失败次数：>= 0 的整数，或 -1；默认 0
 
 未知字段、重复字段、空文本、非法 id 或非法 effort 返回 invalid_experiment（退出码 2）。
@@ -119,7 +120,8 @@ handoff 只显示记录的路径，不读取文件内容。
         """子命令：
   consensus add ID TEXT   向实验追加一条共识点
 
-共识点是用户与 agent 达成的共识，按发生顺序追加，写入后不修改、不删除。""",
+共识点是用户与 agent 明确达成一致的内容，按发生顺序追加，写入后不修改、不删除。
+agent 不得写入未经用户确认的共识。""",
     ),
     "milestone": (
         "维护里程碑",
@@ -131,8 +133,8 @@ handoff 只显示记录的路径，不读取文件内容。
   milestone complete ID N --status success|failed --conclusion TEXT --handoff PATH
 
 里程碑序号 N 从 1 开始，按追加顺序编号，不重排、不删除。
-milestone 是必须交付的关键结果：title 只描述要交付的结果，不写如何做，
-也不要把一次尝试或一种方案写成 milestone。""",
+milestone 是必须交付的关键结果：title 必须描述可判断是否达成的结果条件，
+不写做法、一次尝试，也不写任务或产出物（如「产出测量数据」「搭脚本」）。""",
     ),
 }
 
@@ -141,7 +143,7 @@ SUBCOMMANDS = {
         "追加一条共识点",
         "向实验追加一条用户与 agent 达成的共识点。",
         """ID 是实验 id，TEXT 是共识点内容，必须非空（可多行）。
-写入后不修改、不删除；新的共识继续追加。
+只写用户明确同意的共识点。写入后不修改、不删除；新的共识继续追加。
 
 示例：
   rgraph consensus add 20261221-ant-her-sampling "baseline 超参不改"
@@ -151,7 +153,7 @@ SUBCOMMANDS = {
         "追加里程碑",
         "追加一个未开始的里程碑，打印序号。",
         """向实验追加一个 status 为 not_started 的里程碑，打印其序号（从 1 开始）。
-TITLE 必须非空，描述要交付的关键结果（只写结果，不写做法或一次尝试）。
+TITLE 必须非空，描述可判断是否达成的结果条件；不写做法、一次尝试或任务/产出物。
 
 --effort 允许的最大失败次数：>= 0 的整数，或 -1（不达目的誓不罢休）；
 默认 0，表示只尝试一次，失败就放弃并停下任务等用户。
