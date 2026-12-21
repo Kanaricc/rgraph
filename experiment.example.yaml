@@ -10,8 +10,9 @@ resources:
 consensus:
   - 报告 3 个 seed 的均值 ± 标准差
   - baseline 超参不改
+# milestone 的 title 只描述要交付的关键结果，不写做法或尝试
 milestones:
-  - title: 复现 baseline
+  - title: baseline 在 1M steps 达到 4500 ± 120 回报
     effort: 1
-  - title: 验证 HER 改动
+  - title: HER 改动在 3 个 seed 上平均回报相对 baseline 提升至少 10%
     effort: 0
