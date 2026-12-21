@@ -41,7 +41,7 @@ The store defaults to `~/.rgraph` and can be changed with `--store DIR` or `RGRA
 | `milestones` | Ordered stage milestones |
 | `created_at` / `updated_at` | UTC timestamps |
 
-Each milestone has `title`, `conclusion` (short string), and `handoff` (path to a markdown handoff document). `conclusion` and `handoff` are `null` until the milestone is completed.
+Each milestone has `title`, `status`, `conclusion` (short string), and `handoff` (path to a markdown handoff document). `status` is one of `not_started`, `active`, `success`, `failed`; a result that differs substantially from expectation counts as `failed`. `conclusion` and `handoff` are `null` until the milestone ends, and are required for `success` and `failed`.
 
 Validation is structural: required fields, types, non-empty text, id format and date. Working directories and handoff paths are normalized to absolute paths; their existence is not checked. Handoff content, resource estimates, and the read-only convention outside `working_dirs` are prompt-level conventions, not enforced by the tool.
 
@@ -62,13 +62,14 @@ list
 show ID
 consensus add ID TEXT
 milestone add ID TITLE
-milestone complete ID N --conclusion TEXT --handoff PATH
+milestone start ID N
+milestone complete ID N --status success|failed --conclusion TEXT --handoff PATH
 ```
 
 - `create --file draft.yaml` reads a draft with `id`, `topic`, `description`, and optional `working_dirs`, `resources`, `consensus`, `milestones` (each with only `title`), then prints the new id. Use `--file -` to read standard input. See [experiment.example.yaml](experiment.example.yaml).
-- `list` prints id, the first line of the topic, and completed/total milestones.
+- `list` prints id, the first line of the topic, and ended/total milestones (`success` or `failed` count as ended).
 - `show ID` prints the full record.
-- `milestone complete` writes `conclusion` and `handoff`; calling it again overwrites both.
+- `milestone start` sets the status to `active`. `milestone complete` writes `status`, `conclusion`, and `handoff`; calling it again overwrites all three.
 - `--json` prints machine-readable output for every command. Errors go to stderr, as `{"error": {"code": ..., "message": ...}}` in JSON mode.
 
 Exit codes: 0 success, 1 execution error, 2 argument or validation error, 3 experiment or milestone not found, 4 experiment already exists.

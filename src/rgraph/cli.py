@@ -8,8 +8,11 @@ import unicodedata
 from pathlib import Path
 
 from . import __version__
-from .schema import load_document, validate_draft
+from .schema import TERMINAL_STATUSES, load_document, validate_draft
 from .store import RgraphError, Store
+
+STATUS_SYMBOLS = {"not_started": " ", "active": ">", "success": "✓", "failed": "✗"}
+STATUS_LABELS = {"not_started": "未开始", "active": "进行中", "success": "成功", "failed": "失败"}
 
 
 class Parser(argparse.ArgumentParser):
@@ -50,9 +53,14 @@ def parser():
     milestone_add = milestone_commands.add_parser("add", help="追加里程碑")
     milestone_add.add_argument("id")
     milestone_add.add_argument("title", help="里程碑标题")
-    milestone_complete = milestone_commands.add_parser("complete", help="写入里程碑结论和 handoff 路径")
+    milestone_start = milestone_commands.add_parser("start", help="把里程碑标记为进行中")
+    milestone_start.add_argument("id")
+    milestone_start.add_argument("index", type=int, help="里程碑序号，从 1 开始")
+    milestone_complete = milestone_commands.add_parser("complete", help="写入里程碑状态、结论和 handoff 路径")
     milestone_complete.add_argument("id")
     milestone_complete.add_argument("index", type=int, help="里程碑序号，从 1 开始")
+    milestone_complete.add_argument("--status", choices=TERMINAL_STATUSES, required=True,
+                                    help="结束状态：success 或 failed")
     milestone_complete.add_argument("--conclusion", required=True, help="简要结论")
     milestone_complete.add_argument("--handoff", required=True, help="交接手册 markdown 路径")
     return root
@@ -120,7 +128,9 @@ def execute(args):
     if args.milestone_command == "add":
         record, index = store.add_milestone(args.id, args.title)
         return {"index": index, "record": record}, []
-    return store.complete_milestone(args.id, args.index, args.conclusion, args.handoff), []
+    if args.milestone_command == "start":
+        return store.start_milestone(args.id, args.index), []
+    return store.complete_milestone(args.id, args.index, args.status, args.conclusion, args.handoff), []
 
 
 def display_width(text):
@@ -148,10 +158,7 @@ def indented(text, prefix="  "):
 def print_list(records):
     rows = []
     for record in records:
-        done = sum(
-            1 for item in record["milestones"]
-            if item["conclusion"] is not None and item["handoff"] is not None
-        )
+        done = sum(1 for item in record["milestones"] if item["status"] in TERMINAL_STATUSES)
         rows.append((record["id"], preview(record["topic"]), f"{done}/{len(record['milestones'])}"))
     header = ("ID", "主题", "里程碑")
     widths = [max(display_width(row[column]) for row in (header, *rows)) for column in range(3)]
@@ -195,9 +202,9 @@ def print_show(record):
     print("\n里程碑")
     if record["milestones"]:
         for index, item in enumerate(record["milestones"], start=1):
-            done = item["conclusion"] is not None and item["handoff"] is not None
+            status = item["status"]
             title_lines = item["title"].splitlines() or [""]
-            print(f"  [{'✓' if done else ' '}] {index}. {title_lines[0]}")
+            print(f"  [{STATUS_SYMBOLS[status]}] {index}. {title_lines[0]}（{STATUS_LABELS[status]}）")
             for line in title_lines[1:]:
                 print("      " + line)
             if item["conclusion"] is not None:

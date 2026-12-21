@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .schema import (
+    TERMINAL_STATUSES,
     absolute_path,
     dump_record,
     load_document,
@@ -37,9 +38,11 @@ AGENTS_TEMPLATE = """# rgraph 实验工作目录
 
 只在本实验的 `working_dirs` 内读写，其他目录视为只读。
 
-每完成一个 milestone，立即用 rgraph 更新结果：
+开始一个 milestone 时，用 `rgraph milestone start {experiment_id} <N>` 标记为进行中。
 
-- 写入结论和交接手册：`rgraph milestone complete {experiment_id} <N> --conclusion "<简要结论>" --handoff <交接手册路径>`
+每结束一个 milestone，立即用 rgraph 更新结果：
+
+- 写入状态、结论和交接手册：`rgraph milestone complete {experiment_id} <N> --status success|failed --conclusion "<简要结论>" --handoff <交接手册路径>`；结果与预期有重大区别时状态算 failed。
 - 追加新共识：`rgraph consensus add {experiment_id} "<共识点>"`
 - 追加下一阶段里程碑：`rgraph milestone add {experiment_id} "<标题>"`
 """
@@ -150,22 +153,40 @@ class Store:
         record = self.load(experiment_id)
         record["milestones"].append({
             "title": self._text(title, "里程碑标题"),
+            "status": "not_started",
             "conclusion": None,
             "handoff": None,
         })
         self.save(record)
         return record, len(record["milestones"])
 
-    def complete_milestone(self, experiment_id, index, conclusion, handoff):
+    def start_milestone(self, experiment_id, index):
         record = self.load(experiment_id)
         if not 1 <= index <= len(record["milestones"]):
             raise RgraphError("milestone_not_found", f"实验 {experiment_id} 没有序号为 {index} 的里程碑。", 3)
+        milestone = record["milestones"][index - 1]
+        if milestone["status"] in TERMINAL_STATUSES:
+            raise RgraphError(
+                "invalid_status_transition",
+                f"里程碑 {index} 已结束（{milestone['status']}），不能重新开始。",
+                4,
+            )
+        milestone["status"] = "active"
+        return self.save(record)
+
+    def complete_milestone(self, experiment_id, index, status, conclusion, handoff):
+        record = self.load(experiment_id)
+        if not 1 <= index <= len(record["milestones"]):
+            raise RgraphError("milestone_not_found", f"实验 {experiment_id} 没有序号为 {index} 的里程碑。", 3)
+        if status not in TERMINAL_STATUSES:
+            raise RgraphError("invalid_arguments", "status 必须是 success 或 failed。", 2)
         conclusion = self._text(conclusion, "里程碑结论")
         try:
             handoff = absolute_path(handoff, "handoff 路径")
         except ValueError as exc:
             raise RgraphError("invalid_arguments", str(exc), 2) from exc
         milestone = record["milestones"][index - 1]
+        milestone["status"] = status
         milestone["conclusion"] = conclusion
         milestone["handoff"] = handoff
         return self.save(record)
