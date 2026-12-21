@@ -1,0 +1,18 @@
+id: 20261221-ant-her-sampling
+topic: 提升 MuJoCo Ant 任务的采样效率
+description: |
+  验证 HER 采样改动在 Ant 任务上的效果：先复现 baseline，再跑改动对比。
+working_dirs:
+  - /workspace/ant-exp
+resources:
+  time: 2–3 天
+  network: 约 200 MB
+consensus:
+  - 报告 3 个 seed 的均值 ± 标准差
+  - baseline 超参不改
+# milestone 的 title 只描述要交付的关键结果，不写做法或尝试
+milestones:
+  - title: baseline 在 1M steps 达到 4500 ± 120 回报
+    effort: 1
+  - title: HER 改动在 3 个 seed 上平均回报相对 baseline 提升至少 10%
+    effort: 0
