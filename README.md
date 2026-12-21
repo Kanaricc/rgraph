@@ -51,6 +51,17 @@ Each milestone has `title`, `effort`, `status`, `conclusion` (short string), and
 
 Validation is structural: required fields, types, non-empty text, id format and date. Working directories and handoff paths are normalized to absolute paths; their existence is not checked. Handoff content, resource estimates, and the read-only convention outside `working_dirs` are prompt-level conventions, not enforced by the tool.
 
+## Handoff documents
+
+A handoff is a markdown document stored outside rgraph; a milestone only records its path. When writing one, try to:
+
+- start with the date and time it was written, and note that its claims were true then and may be outdated; re-check files, branches, and rgraph records before acting;
+- summarise the session, progress, and key conclusions so a fresh agent can understand the experiment, reproduce it, and continue from the working directory and the document;
+- reference existing artifacts (plans, reports, data, commits) by path or URL instead of repeating them;
+- list any skills the next agent should use;
+- omit API keys, passwords, and other sensitive information;
+- tailor the document to the focus the user specified for the next session.
+
 ## Working directories and AGENTS.md
 
 `create` prepares every entry in `working_dirs` (creating the directory if needed):

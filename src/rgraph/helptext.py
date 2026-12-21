@@ -25,6 +25,7 @@ milestone 字段：
   conclusion    简要结论；success、failed 时必须存在，其余状态必须为 null
   handoff       交接手册 markdown 路径；success、failed 必填，active、paused 可选，
                 not_started 必须为 null；只存路径，不复制、不检查文件是否存在
+                （交接内容要求见 rgraph milestone complete --help）
   一个达成 milestone 的方案整体失败后，算一次失败。结果与预期有重大区别时，
   milestone 以 failed 结束。
 
@@ -60,6 +61,17 @@ create 时对每个 working_dir：
 """
 
 GLOBAL_NOTE = "全局选项：--store DIR、--json，可放在子命令前后；详见 rgraph --help。"
+
+HANDOFF_GUIDE = """交接手册（handoff）是给下一个 agent 的 markdown 文档，写的时候尽力满足：
+  * 开头写生成日期和时间，并声明内容只在当时成立；行动前重新核查当前状态
+    （文件、分支、rgraph 记录等）。
+  * 概括当前会话和进展、关键结论，让没有上下文的新 agent 凭工作目录和这份
+    markdown 能理解整个实验目的、复现实验并继续工作。
+  * 已有的计划、报告、数据、commit 等内容只引用路径或 URL，不重复抄写。
+  * 如果下一步需要调用特定 skill，列出建议使用的 skill。
+  * 不写 API key、密码等敏感信息。
+  * 用户指定了下一阶段关注点时，按该关注点裁剪内容。
+"""
 
 COMMANDS = {
     "create": (
@@ -187,7 +199,8 @@ paused 状态可以有 handoff，但不能有 conclusion。
 
 示例：
   rgraph milestone pause 20261221-ant-her-sampling 1 --handoff /path/to/handoff-1.md
-""",
+
+""" + HANDOFF_GUIDE,
     ),
     ("milestone", "complete"): (
         "结束里程碑",
@@ -208,6 +221,7 @@ success 和 failed 必须有 conclusion 和 handoff。
 
 示例：
   rgraph milestone complete 20261221-ant-her-sampling 1 --status success --conclusion "1M steps 达到 4500 ± 120" --handoff /path/handoff-1.md
-""",
+
+""" + HANDOFF_GUIDE,
     ),
 }

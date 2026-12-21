@@ -45,6 +45,15 @@ milestone 是必须交付的关键结果。title 必须写成可判断是否达�
 
 consensus 只记录用户和 agent 明确讨论并同意的共识点；agent 不得单方面写入自己假设的共识。
 
+交接手册（handoff）是交给下一个 agent 的 markdown 文档，写到足以让没有上下文的新 agent 继续工作：
+
+- 开头写生成日期和时间；说明内容只在当时成立，行动前先重新核查当前状态（文件、分支、rgraph 记录等）。
+- 概括当前会话和进展、关键结论，让新 agent 凭工作目录和这份 markdown 能理解整个实验目的、复现实验并继续工作。
+- 已有的计划、报告、数据、commit 等内容只引用路径或 URL，不重复抄写。
+- 如果下一步需要调用特定 skill，列出建议使用的 skill。
+- 不写 API key、密码等敏感信息。
+- 用户指定了下一阶段关注点时，按该关注点裁剪内容。
+
 开始一个 milestone 时，用 `rgraph milestone start {experiment_id} <N>` 标记为进行中。
 
 每结束一个 milestone，立即用 rgraph 更新结果：
