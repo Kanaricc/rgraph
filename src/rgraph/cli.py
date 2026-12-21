@@ -8,6 +8,7 @@ import unicodedata
 from pathlib import Path
 
 from . import __version__
+from .helptext import COMMANDS, GLOBAL_NOTE, OVERVIEW, SUBCOMMANDS
 from .schema import TERMINAL_STATUSES, load_document, validate_draft
 from .store import RgraphError, Store
 
@@ -24,51 +25,72 @@ class Parser(argparse.ArgumentParser):
         raise RgraphError("invalid_arguments", message, 2)
 
 
+def add_command(commands, name):
+    short, description, details = COMMANDS[name]
+    return commands.add_parser(
+        name,
+        help=short,
+        description=description,
+        epilog=f"{details.rstrip()}\n\n{GLOBAL_NOTE}",
+    )
+
+
+def add_subcommand(commands, key):
+    short, description, details = SUBCOMMANDS[key]
+    return commands.add_parser(
+        key[1],
+        help=short,
+        description=description,
+        epilog=f"{details.rstrip()}\n\n{GLOBAL_NOTE}",
+    )
+
+
 def parser():
     root = Parser(
         prog="rgraph",
-        description="扁平化的实验记录：每个实验一个 YAML 文件，存放在 store 目录。",
+        description="管理扁平化的 YAML 实验记录。",
+        epilog=OVERVIEW,
     )
-    root.add_argument("--store", help="存储目录；默认 $RGRAPH_HOME 或 ~/.rgraph")
+    root.add_argument("--store", metavar="DIR", help="存储目录；默认 $RGRAPH_HOME 或 ~/.rgraph")
     root.add_argument("--json", action="store_true", help="输出 JSON")
     root.add_argument("--version", action="version", version=f"rgraph {__version__}")
     commands = root.add_subparsers(dest="command", required=True)
 
-    create = commands.add_parser("create", help="从 YAML 草稿新建实验")
-    create.add_argument("--file", required=True, help="草稿 YAML 文件；- 表示标准输入")
+    create = add_command(commands, "create")
+    create.add_argument("--file", required=True, metavar="PATH", help="草稿 YAML 文件；- 表示标准输入")
 
-    commands.add_parser("list", help="列出所有实验")
+    add_command(commands, "list")
 
-    show = commands.add_parser("show", help="显示实验记录")
-    show.add_argument("id", help="实验 id，形如 20261221-ant-her-sampling")
+    show = add_command(commands, "show")
+    show.add_argument("id", metavar="ID", help="实验 id，形如 20261221-ant-her-sampling")
 
-    consensus = commands.add_parser("consensus", help="维护共识点")
+    consensus = add_command(commands, "consensus")
     consensus_commands = consensus.add_subparsers(dest="consensus_command", required=True)
-    consensus_add = consensus_commands.add_parser("add", help="追加一条共识点")
-    consensus_add.add_argument("id")
-    consensus_add.add_argument("text", help="共识点内容")
+    consensus_add = add_subcommand(consensus_commands, ("consensus", "add"))
+    consensus_add.add_argument("id", metavar="ID", help="实验 id")
+    consensus_add.add_argument("text", metavar="TEXT", help="共识点内容")
 
-    milestone = commands.add_parser("milestone", help="维护里程碑")
+    milestone = add_command(commands, "milestone")
     milestone_commands = milestone.add_subparsers(dest="milestone_command", required=True)
-    milestone_add = milestone_commands.add_parser("add", help="追加里程碑")
-    milestone_add.add_argument("id")
-    milestone_add.add_argument("title", help="里程碑标题，描述要达到的结果")
-    milestone_add.add_argument("--effort", type=int, default=0,
-                               help="允许的最大失败次数：>= 0，或 -1 表示不达目的誓不罢休；默认 0")
-    milestone_start = milestone_commands.add_parser("start", help="把里程碑标记为进行中")
-    milestone_start.add_argument("id")
-    milestone_start.add_argument("index", type=int, help="里程碑序号，从 1 开始")
-    milestone_pause = milestone_commands.add_parser("pause", help="暂停里程碑，准备交给下一个 agent")
-    milestone_pause.add_argument("id")
-    milestone_pause.add_argument("index", type=int, help="里程碑序号，从 1 开始")
-    milestone_pause.add_argument("--handoff", help="交接手册 markdown 路径")
-    milestone_complete = milestone_commands.add_parser("complete", help="写入里程碑状态、结论和 handoff 路径")
-    milestone_complete.add_argument("id")
-    milestone_complete.add_argument("index", type=int, help="里程碑序号，从 1 开始")
+    milestone_add = add_subcommand(milestone_commands, ("milestone", "add"))
+    milestone_add.add_argument("id", metavar="ID", help="实验 id")
+    milestone_add.add_argument("title", metavar="TITLE", help="要交付的关键结果，不写做法或尝试")
+    milestone_add.add_argument("--effort", type=int, default=0, metavar="N",
+                               help="允许的最大失败次数：>= 0，或 -1（不达目的誓不罢休）；默认 0")
+    milestone_start = add_subcommand(milestone_commands, ("milestone", "start"))
+    milestone_start.add_argument("id", metavar="ID", help="实验 id")
+    milestone_start.add_argument("index", type=int, metavar="N", help="里程碑序号，从 1 开始")
+    milestone_pause = add_subcommand(milestone_commands, ("milestone", "pause"))
+    milestone_pause.add_argument("id", metavar="ID", help="实验 id")
+    milestone_pause.add_argument("index", type=int, metavar="N", help="里程碑序号，从 1 开始")
+    milestone_pause.add_argument("--handoff", metavar="PATH", help="交接手册 markdown 路径")
+    milestone_complete = add_subcommand(milestone_commands, ("milestone", "complete"))
+    milestone_complete.add_argument("id", metavar="ID", help="实验 id")
+    milestone_complete.add_argument("index", type=int, metavar="N", help="里程碑序号，从 1 开始")
     milestone_complete.add_argument("--status", choices=TERMINAL_STATUSES, required=True,
                                     help="结束状态：success 或 failed")
-    milestone_complete.add_argument("--conclusion", required=True, help="简要结论")
-    milestone_complete.add_argument("--handoff", required=True, help="交接手册 markdown 路径")
+    milestone_complete.add_argument("--conclusion", metavar="TEXT", required=True, help="简要结论")
+    milestone_complete.add_argument("--handoff", metavar="PATH", required=True, help="交接手册 markdown 路径")
     return root
 
 

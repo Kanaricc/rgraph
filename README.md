@@ -87,4 +87,5 @@ Exit codes: 0 success, 1 execution error, 2 argument or validation error, 3 expe
 
 - `src/rgraph/schema.py`: field validation and YAML I/O.
 - `src/rgraph/store.py`: file-backed store operations.
+- `src/rgraph/helptext.py`: overview, command semantics, and examples shown by `--help`.
 - `src/rgraph/cli.py`: argument parsing and output.
