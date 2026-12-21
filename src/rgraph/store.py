@@ -9,6 +9,7 @@ from .schema import (
     absolute_path,
     dump_record,
     load_document,
+    require_effort,
     require_text,
     validate_id,
     validate_record,
@@ -33,18 +34,23 @@ AGENTS_TEMPLATE = """# rgraph 实验工作目录
 开始工作前，先用 rgraph 读取之前的实验结果和 handoff 文档，理解全貌：
 
 1. 运行 `rgraph show {experiment_id}` 查看实验主题、描述、共识、工作目录和里程碑。
-2. 对已完成的里程碑，按其中的 `handoff` 路径阅读交接手册。
+2. 对有 handoff 的里程碑，按其中的 `handoff` 路径阅读交接手册。
 3. 理解全貌后再继续工作。
 
 只在本实验的 `working_dirs` 内读写，其他目录视为只读。
+
+milestone 是必须交付的关键结果，只描述需要达到的结果，不说明如何做；不要把一次尝试或一种方案写成 milestone。
+
+每个 milestone 有 effort，表示允许的最大失败次数：0 表示只尝试一次，失败就放弃并停下任务等用户；-1 表示不达目的誓不罢休。一个达成 milestone 的方案整体失败后，算一次失败。
 
 开始一个 milestone 时，用 `rgraph milestone start {experiment_id} <N>` 标记为进行中。
 
 每结束一个 milestone，立即用 rgraph 更新结果：
 
 - 写入状态、结论和交接手册：`rgraph milestone complete {experiment_id} <N> --status success|failed --conclusion "<简要结论>" --handoff <交接手册路径>`；结果与预期有重大区别时状态算 failed。
+- 没干完、要交给下一个 agent 时，标记为暂停并留下 handoff：`rgraph milestone pause {experiment_id} <N> --handoff <交接手册路径>`。
 - 追加新共识：`rgraph consensus add {experiment_id} "<共识点>"`
-- 追加下一阶段里程碑：`rgraph milestone add {experiment_id} "<标题>"`
+- 追加下一阶段里程碑：`rgraph milestone add {experiment_id} "<标题>" --effort <最大失败次数>`
 """
 
 
@@ -149,10 +155,15 @@ class Store:
         record["consensus"].append(self._text(text, "共识点"))
         return self.save(record)
 
-    def add_milestone(self, experiment_id, title):
+    def add_milestone(self, experiment_id, title, effort):
         record = self.load(experiment_id)
+        try:
+            effort = require_effort(effort, "effort")
+        except ValueError as exc:
+            raise RgraphError("invalid_arguments", str(exc), 2) from exc
         record["milestones"].append({
             "title": self._text(title, "里程碑标题"),
+            "effort": effort,
             "status": "not_started",
             "conclusion": None,
             "handoff": None,
@@ -172,6 +183,25 @@ class Store:
                 4,
             )
         milestone["status"] = "active"
+        return self.save(record)
+
+    def pause_milestone(self, experiment_id, index, handoff):
+        record = self.load(experiment_id)
+        if not 1 <= index <= len(record["milestones"]):
+            raise RgraphError("milestone_not_found", f"实验 {experiment_id} 没有序号为 {index} 的里程碑。", 3)
+        milestone = record["milestones"][index - 1]
+        if milestone["status"] not in ("active", "paused"):
+            raise RgraphError(
+                "invalid_status_transition",
+                f"里程碑 {index} 当前状态为 {milestone['status']}，不能暂停。",
+                4,
+            )
+        if handoff is not None:
+            try:
+                milestone["handoff"] = absolute_path(handoff, "handoff 路径")
+            except ValueError as exc:
+                raise RgraphError("invalid_arguments", str(exc), 2) from exc
+        milestone["status"] = "paused"
         return self.save(record)
 
     def complete_milestone(self, experiment_id, index, status, conclusion, handoff):

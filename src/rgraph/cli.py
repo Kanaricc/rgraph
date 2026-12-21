@@ -11,8 +11,8 @@ from . import __version__
 from .schema import TERMINAL_STATUSES, load_document, validate_draft
 from .store import RgraphError, Store
 
-STATUS_SYMBOLS = {"not_started": " ", "active": ">", "success": "✓", "failed": "✗"}
-STATUS_LABELS = {"not_started": "未开始", "active": "进行中", "success": "成功", "failed": "失败"}
+STATUS_SYMBOLS = {"not_started": " ", "active": ">", "paused": "~", "success": "✓", "failed": "✗"}
+STATUS_LABELS = {"not_started": "未开始", "active": "进行中", "paused": "暂停", "success": "成功", "failed": "失败"}
 
 
 class Parser(argparse.ArgumentParser):
@@ -52,10 +52,16 @@ def parser():
     milestone_commands = milestone.add_subparsers(dest="milestone_command", required=True)
     milestone_add = milestone_commands.add_parser("add", help="追加里程碑")
     milestone_add.add_argument("id")
-    milestone_add.add_argument("title", help="里程碑标题")
+    milestone_add.add_argument("title", help="里程碑标题，描述要达到的结果")
+    milestone_add.add_argument("--effort", type=int, default=0,
+                               help="允许的最大失败次数：>= 0，或 -1 表示不达目的誓不罢休；默认 0")
     milestone_start = milestone_commands.add_parser("start", help="把里程碑标记为进行中")
     milestone_start.add_argument("id")
     milestone_start.add_argument("index", type=int, help="里程碑序号，从 1 开始")
+    milestone_pause = milestone_commands.add_parser("pause", help="暂停里程碑，准备交给下一个 agent")
+    milestone_pause.add_argument("id")
+    milestone_pause.add_argument("index", type=int, help="里程碑序号，从 1 开始")
+    milestone_pause.add_argument("--handoff", help="交接手册 markdown 路径")
     milestone_complete = milestone_commands.add_parser("complete", help="写入里程碑状态、结论和 handoff 路径")
     milestone_complete.add_argument("id")
     milestone_complete.add_argument("index", type=int, help="里程碑序号，从 1 开始")
@@ -126,10 +132,12 @@ def execute(args):
     if args.command == "consensus":
         return store.add_consensus(args.id, args.text), []
     if args.milestone_command == "add":
-        record, index = store.add_milestone(args.id, args.title)
+        record, index = store.add_milestone(args.id, args.title, args.effort)
         return {"index": index, "record": record}, []
     if args.milestone_command == "start":
         return store.start_milestone(args.id, args.index), []
+    if args.milestone_command == "pause":
+        return store.pause_milestone(args.id, args.index, args.handoff), []
     return store.complete_milestone(args.id, args.index, args.status, args.conclusion, args.handoff), []
 
 
@@ -204,7 +212,7 @@ def print_show(record):
         for index, item in enumerate(record["milestones"], start=1):
             status = item["status"]
             title_lines = item["title"].splitlines() or [""]
-            print(f"  [{STATUS_SYMBOLS[status]}] {index}. {title_lines[0]}（{STATUS_LABELS[status]}）")
+            print(f"  [{STATUS_SYMBOLS[status]}] {index}. {title_lines[0]}（{STATUS_LABELS[status]}，effort={item['effort']}）")
             for line in title_lines[1:]:
                 print("      " + line)
             if item["conclusion"] is not None:

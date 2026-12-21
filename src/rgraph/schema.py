@@ -11,7 +11,7 @@ from yaml.constructor import ConstructorError
 ID_PATTERN = re.compile(r"^([0-9]{8})-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 DRAFT_FIELDS = {"id", "topic", "description", "working_dirs", "resources", "consensus", "milestones"}
 RECORD_FIELDS = DRAFT_FIELDS | {"created_at", "updated_at"}
-MILESTONE_STATUSES = ("not_started", "active", "success", "failed")
+MILESTONE_STATUSES = ("not_started", "active", "paused", "success", "failed")
 TERMINAL_STATUSES = ("success", "failed")
 
 
@@ -69,6 +69,12 @@ def require_text(value, label):
     return value
 
 
+def require_effort(value, label):
+    if type(value) is not int or value < -1:
+        raise ValueError(f"{label} 必须是 >= 0 的整数，或 -1（不达目的誓不罢休）。")
+    return value
+
+
 def absolute_path(value, label):
     return os.path.abspath(os.path.expanduser(require_text(value, label)))
 
@@ -116,15 +122,17 @@ def _resources(value):
 def _milestones(value, stored):
     if not isinstance(value, list):
         raise ValueError("milestones 必须是列表。")
-    allowed = {"title", "status", "conclusion", "handoff"} if stored else {"title"}
+    allowed = {"title", "effort", "status", "conclusion", "handoff"} if stored else {"title", "effort"}
     milestones = []
     for index, item in enumerate(value):
         path = f"milestones[{index}]"
         _check_keys(item, {"title"}, allowed, path)
         title = require_text(item["title"], f"{path}.title")
+        effort = require_effort(item.get("effort", 0), f"{path}.effort")
         if not stored:
             milestones.append({
                 "title": title,
+                "effort": effort,
                 "status": "not_started",
                 "conclusion": None,
                 "handoff": None,
@@ -142,10 +150,14 @@ def _milestones(value, stored):
         if status in TERMINAL_STATUSES:
             if conclusion is None or handoff is None:
                 raise ValueError(f"{path} 状态为 {status} 时必须同时有 conclusion 和 handoff。")
-        elif conclusion is not None or handoff is not None:
-            raise ValueError(f"{path} 状态为 {status} 时不应有 conclusion 或 handoff。")
+        else:
+            if conclusion is not None:
+                raise ValueError(f"{path} 状态为 {status} 时不能有 conclusion。")
+            if status == "not_started" and handoff is not None:
+                raise ValueError(f"{path} 状态为 not_started 时不应有 handoff。")
         milestones.append({
             "title": title,
+            "effort": effort,
             "status": status,
             "conclusion": conclusion,
             "handoff": handoff,

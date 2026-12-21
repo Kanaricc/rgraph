@@ -12,4 +12,6 @@ consensus:
   - baseline 超参不改
 milestones:
   - title: 复现 baseline
+    effort: 1
   - title: 验证 HER 改动
+    effort: 0

@@ -41,7 +41,12 @@ The store defaults to `~/.rgraph` and can be changed with `--store DIR` or `RGRA
 | `milestones` | Ordered stage milestones |
 | `created_at` / `updated_at` | UTC timestamps |
 
-Each milestone has `title`, `status`, `conclusion` (short string), and `handoff` (path to a markdown handoff document). `status` is one of `not_started`, `active`, `success`, `failed`; a result that differs substantially from expectation counts as `failed`. `conclusion` and `handoff` are `null` until the milestone ends, and are required for `success` and `failed`.
+Each milestone has `title`, `effort`, `status`, `conclusion` (short string), and `handoff` (path to a markdown handoff document).
+
+- `title` describes the result to deliver, not the method or a single attempt.
+- `effort` is the allowed number of failures: an integer >= 0, or -1 for no limit. `0` means one attempt; after a failure, stop and wait for the user. A scheme that tries to reach the milestone and fails as a whole counts as one failure.
+- `status` is one of `not_started`, `active`, `paused`, `success`, `failed`; a result that differs substantially from expectation counts as `failed`. `paused` means an unfinished milestone handed to another agent.
+- `conclusion` must be `null` unless the status is `success` or `failed`, and is required there. `handoff` is required for `success` and `failed`, allowed for `active` and `paused`, and must be `null` for `not_started`.
 
 Validation is structural: required fields, types, non-empty text, id format and date. Working directories and handoff paths are normalized to absolute paths; their existence is not checked. Handoff content, resource estimates, and the read-only convention outside `working_dirs` are prompt-level conventions, not enforced by the tool.
 
@@ -61,15 +66,19 @@ create --file PATH
 list
 show ID
 consensus add ID TEXT
-milestone add ID TITLE
+milestone add ID TITLE [--effort N]
 milestone start ID N
+milestone pause ID N [--handoff PATH]
 milestone complete ID N --status success|failed --conclusion TEXT --handoff PATH
 ```
 
-- `create --file draft.yaml` reads a draft with `id`, `topic`, `description`, and optional `working_dirs`, `resources`, `consensus`, `milestones` (each with only `title`), then prints the new id. Use `--file -` to read standard input. See [experiment.example.yaml](experiment.example.yaml).
+- `create --file draft.yaml` reads a draft with `id`, `topic`, `description`, and optional `working_dirs`, `resources`, `consensus`, `milestones` (each with `title` and optional `effort`, default `0`), then prints the new id. Use `--file -` to read standard input. See [experiment.example.yaml](experiment.example.yaml).
 - `list` prints id, the first line of the topic, and ended/total milestones (`success` or `failed` count as ended).
 - `show ID` prints the full record.
-- `milestone start` sets the status to `active`. `milestone complete` writes `status`, `conclusion`, and `handoff`; calling it again overwrites all three.
+- `milestone add` appends a milestone with `status: not_started`; `--effort` sets the allowed failure count.
+- `milestone start` sets the status to `active` (also resumes a `paused` milestone).
+- `milestone pause` sets the status to `paused` and optionally records the `handoff` path for the next agent.
+- `milestone complete` writes `status`, `conclusion`, and `handoff`; calling it again overwrites all three.
 - `--json` prints machine-readable output for every command. Errors go to stderr, as `{"error": {"code": ..., "message": ...}}` in JSON mode.
 
 Exit codes: 0 success, 1 execution error, 2 argument or validation error, 3 experiment or milestone not found, 4 experiment already exists.
