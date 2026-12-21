@@ -112,15 +112,15 @@ def execute(args):
             raise RgraphError("invalid_experiment", str(exc), 2) from exc
         return store.create(draft)
     if args.command == "list":
-        return store.records()
+        return store.records(), []
     if args.command == "show":
-        return store.load(args.id)
+        return store.load(args.id), []
     if args.command == "consensus":
-        return store.add_consensus(args.id, args.text)
+        return store.add_consensus(args.id, args.text), []
     if args.milestone_command == "add":
         record, index = store.add_milestone(args.id, args.title)
-        return {"index": index, "record": record}
-    return store.complete_milestone(args.id, args.index, args.conclusion, args.handoff)
+        return {"index": index, "record": record}, []
+    return store.complete_milestone(args.id, args.index, args.conclusion, args.handoff), []
 
 
 def display_width(text):
@@ -240,7 +240,9 @@ def main(argv=None):
     try:
         args = parser().parse_args(normalize_globals(raw))
         json_mode = args.json
-        result = execute(args)
+        result, warnings = execute(args)
+        for warning in warnings:
+            print(f"警告：{warning}", file=sys.stderr)
         render(args, result)
         return 0
     except RgraphError as exc:

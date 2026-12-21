@@ -25,6 +25,30 @@ def timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
+AGENTS_TEMPLATE = """# rgraph 实验工作目录
+
+本目录属于 rgraph 实验 `{experiment_id}`。
+
+开始工作前，先用 rgraph 读取之前的实验结果和 handoff 文档，理解全貌：
+
+1. 运行 `rgraph show {experiment_id}` 查看实验主题、描述、共识、工作目录和里程碑。
+2. 对已完成的里程碑，按其中的 `handoff` 路径阅读交接手册。
+3. 理解全貌后再继续工作。
+
+只在本实验的 `working_dirs` 内读写，其他目录视为只读。
+
+每完成一个 milestone，立即用 rgraph 更新结果：
+
+- 写入结论和交接手册：`rgraph milestone complete {experiment_id} <N> --conclusion "<简要结论>" --handoff <交接手册路径>`
+- 追加新共识：`rgraph consensus add {experiment_id} "<共识点>"`
+- 追加下一阶段里程碑：`rgraph milestone add {experiment_id} "<标题>"`
+"""
+
+
+def agents_content(experiment_id):
+    return AGENTS_TEMPLATE.format(experiment_id=experiment_id)
+
+
 class Store:
     def __init__(self, root):
         self.root = Path(root).expanduser()
@@ -45,12 +69,40 @@ class Store:
         record["created_at"] = now
         record["updated_at"] = now
         self.root.mkdir(parents=True, exist_ok=True)
+        target = self.path(record["id"])
+        if target.exists():
+            raise RgraphError("experiment_exists", f"实验 {record['id']} 已存在。", 4)
+        warnings = self.prepare_working_dirs(record)
         try:
-            with self.path(record["id"]).open("x", encoding="utf-8") as stream:
+            with target.open("x", encoding="utf-8") as stream:
                 stream.write(dump_record(record))
         except FileExistsError:
             raise RgraphError("experiment_exists", f"实验 {record['id']} 已存在。", 4) from None
-        return record
+        return record, warnings
+
+    @staticmethod
+    def _agents_warning(workdir, agents_path, content):
+        return (
+            f"工作目录 {workdir} 已存在 AGENTS.md，未写入。请确认是否要使用该目录；"
+            f"如果确认继续使用，建议把以下内容加入 {agents_path}：\n\n{content}"
+        )
+
+    def prepare_working_dirs(self, record):
+        warnings = []
+        content = agents_content(record["id"])
+        for directory in record["working_dirs"]:
+            workdir = Path(directory)
+            agents_path = workdir / "AGENTS.md"
+            if agents_path.exists():
+                warnings.append(self._agents_warning(workdir, agents_path, content))
+                continue
+            workdir.mkdir(parents=True, exist_ok=True)
+            try:
+                with agents_path.open("x", encoding="utf-8") as stream:
+                    stream.write(content)
+            except FileExistsError:
+                warnings.append(self._agents_warning(workdir, agents_path, content))
+        return warnings
 
     def load(self, experiment_id):
         experiment_id = self.checked_id(experiment_id)

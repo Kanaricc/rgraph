@@ -45,6 +45,13 @@ Each milestone has `title`, `conclusion` (short string), and `handoff` (path to 
 
 Validation is structural: required fields, types, non-empty text, id format and date. Working directories and handoff paths are normalized to absolute paths; their existence is not checked. Handoff content, resource estimates, and the read-only convention outside `working_dirs` are prompt-level conventions, not enforced by the tool.
 
+## Working directories and AGENTS.md
+
+`create` prepares every entry in `working_dirs` (creating the directory if needed):
+
+- If the directory has no `AGENTS.md`, rgraph writes one. It tells the agent to read the experiment record with `rgraph show ID` and the handoff documents before working, to treat only `working_dirs` as writable, and to update the record when a milestone completes.
+- If `AGENTS.md` already exists, rgraph leaves it untouched and prints a warning on stderr. The warning asks to confirm whether to keep using that directory, and includes the suggested content to add to the existing `AGENTS.md` if confirmed.
+
 ## Commands
 
 ```text
