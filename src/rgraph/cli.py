@@ -77,6 +77,14 @@ def parser():
     milestone_add.add_argument("title", metavar="TITLE", help="可判断是否达成的结果条件，不写做法、尝试或产出物")
     milestone_add.add_argument("--effort", type=int, default=0, metavar="N",
                                help="允许的最大失败次数：>= 0，或 -1（不达目的誓不罢休）；默认 0")
+    milestone_add.add_argument("--before", type=int, default=None, metavar="N",
+                               help="插入到已有里程碑 N 之前（不能插在已结束里程碑之前）")
+    milestone_edit = add_subcommand(milestone_commands, ("milestone", "edit"))
+    milestone_edit.add_argument("id", metavar="ID", help="实验 id")
+    milestone_edit.add_argument("index", type=int, metavar="N", help="里程碑序号，从 1 开始")
+    milestone_edit.add_argument("--title", metavar="TITLE", help="新的里程碑标题（可判断是否达成的结果条件）")
+    milestone_edit.add_argument("--effort", type=int, metavar="N",
+                                help="允许的最大失败次数：>= 0，或 -1（不达目的誓不罢休）")
     milestone_start = add_subcommand(milestone_commands, ("milestone", "start"))
     milestone_start.add_argument("id", metavar="ID", help="实验 id")
     milestone_start.add_argument("index", type=int, metavar="N", help="里程碑序号，从 1 开始")
@@ -94,7 +102,7 @@ def parser():
     return root
 
 
-VALUE_OPTIONS = {"--file", "--conclusion", "--handoff"}
+VALUE_OPTIONS = {"--file", "--title", "--effort", "--before", "--status", "--conclusion", "--handoff"}
 
 
 def normalize_globals(argv):
@@ -154,8 +162,10 @@ def execute(args):
     if args.command == "consensus":
         return store.add_consensus(args.id, args.text), []
     if args.milestone_command == "add":
-        record, index = store.add_milestone(args.id, args.title, args.effort)
+        record, index = store.add_milestone(args.id, args.title, args.effort, before=args.before)
         return {"index": index, "record": record}, []
+    if args.milestone_command == "edit":
+        return store.edit_milestone(args.id, args.index, title=args.title, effort=args.effort), []
     if args.milestone_command == "start":
         return store.start_milestone(args.id, args.index), []
     if args.milestone_command == "pause":

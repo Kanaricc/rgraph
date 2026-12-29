@@ -61,7 +61,8 @@ consensus 只记录用户和 agent 明确讨论并同意的共识点；agent 不
 - 写入状态、结论和交接手册：`rgraph milestone complete {experiment_id} <N> --status success|failed --conclusion "<简要结论>" --handoff <交接手册路径>`；结果与预期有重大区别时状态算 failed。
 - 没干完、要交给下一个 agent 时，标记为暂停并留下 handoff：`rgraph milestone pause {experiment_id} <N> --handoff <交接手册路径>`。
 - 追加新共识（仅限用户已确认的）：`rgraph consensus add {experiment_id} "<共识点>"`
-- 追加下一阶段里程碑：`rgraph milestone add {experiment_id} "<标题>" --effort <最大失败次数>`
+- 追加或插入里程碑：`rgraph milestone add {experiment_id} "<标题>" --effort <最大失败次数> [--before <N>]`
+- 修改未结束的里程碑：`rgraph milestone edit {experiment_id} <N> [--title "<标题>"] [--effort <最大失败次数>]`
 """
 
 
@@ -166,21 +167,63 @@ class Store:
         record["consensus"].append(self._text(text, "共识点"))
         return self.save(record)
 
-    def add_milestone(self, experiment_id, title, effort):
+    def add_milestone(self, experiment_id, title, effort, before=None):
         record = self.load(experiment_id)
         try:
             effort = require_effort(effort, "effort")
         except ValueError as exc:
             raise RgraphError("invalid_arguments", str(exc), 2) from exc
-        record["milestones"].append({
+        milestone = {
             "title": self._text(title, "里程碑标题"),
             "effort": effort,
             "status": "not_started",
             "conclusion": None,
             "handoff": None,
-        })
+        }
+        milestones = record["milestones"]
+        if before is None:
+            milestones.append(milestone)
+            index = len(milestones)
+        else:
+            if not 1 <= before <= len(milestones):
+                raise RgraphError("milestone_not_found", f"实验 {experiment_id} 没有序号为 {before} 的里程碑。", 3)
+            for offset, existing in enumerate(milestones[before - 1 :], start=before):
+                if existing["status"] in TERMINAL_STATUSES:
+                    raise RgraphError(
+                        "invalid_status_transition",
+                        f"不能插入到已结束里程碑 {offset}（{existing['status']}）之前。",
+                        4,
+                    )
+            milestones.insert(before - 1, milestone)
+            index = before
         self.save(record)
-        return record, len(record["milestones"])
+        return record, index
+
+    def edit_milestone(self, experiment_id, index, title=None, effort=None):
+        if title is None and effort is None:
+            raise RgraphError("invalid_arguments", "至少需要提供 --title 或 --effort 之一。", 2)
+        record = self.load(experiment_id)
+        if not 1 <= index <= len(record["milestones"]):
+            raise RgraphError("milestone_not_found", f"实验 {experiment_id} 没有序号为 {index} 的里程碑。", 3)
+        milestone = record["milestones"][index - 1]
+        if milestone["status"] in TERMINAL_STATUSES:
+            raise RgraphError(
+                "invalid_status_transition",
+                f"里程碑 {index} 已结束（{milestone['status']}），不能修改。",
+                4,
+            )
+        if title is not None:
+            title = self._text(title, "里程碑标题")
+        if effort is not None:
+            try:
+                effort = require_effort(effort, "effort")
+            except ValueError as exc:
+                raise RgraphError("invalid_arguments", str(exc), 2) from exc
+        if title is not None:
+            milestone["title"] = title
+        if effort is not None:
+            milestone["effort"] = effort
+        return self.save(record)
 
     def start_milestone(self, experiment_id, index):
         record = self.load(experiment_id)

@@ -42,7 +42,8 @@ milestone 字段：
   4. rgraph milestone pause ID N --handoff PATH             # 中途交接给下一个 agent
   5. rgraph milestone complete ID N --status success|failed --conclusion TEXT --handoff PATH
   6. rgraph consensus add ID TEXT
-     rgraph milestone add ID TITLE --effort N
+     rgraph milestone add ID TITLE [--effort N] [--before N]
+     rgraph milestone edit ID N [--title TITLE] [--effort N]
 
 create 时对每个 working_dir：
   * 没有 AGENTS.md：创建目录（如缺失）并写入使用说明。
@@ -137,14 +138,16 @@ agent 不得写入未经用户确认的共识。""",
     ),
     "milestone": (
         "维护里程碑",
-        "维护里程碑：追加、开始、暂停、结束。",
+        "维护里程碑：追加/插入、修改、开始、暂停、结束。",
         """子命令：
-  milestone add ID TITLE [--effort N]   追加一个未开始的里程碑，打印序号
-  milestone start ID N                  标记为进行中，或从暂停恢复
-  milestone pause ID N [--handoff PATH] 暂停，准备交给下一个 agent
+  milestone add ID TITLE [--effort N] [--before N]   追加或插入一个未开始的里程碑，打印序号
+  milestone edit ID N [--title TITLE] [--effort N]   修改未结束里程碑的标题或 effort
+  milestone start ID N                               标记为进行中，或从暂停恢复
+  milestone pause ID N [--handoff PATH]              暂停，准备交给下一个 agent
   milestone complete ID N --status success|failed --conclusion TEXT --handoff PATH
 
-里程碑序号 N 从 1 开始，按追加顺序编号，不重排、不删除。
+里程碑序号 N 从 1 开始，不删除。支持用 add --before N 插入到未结束里程碑之前，
+但禁止插入到已结束（success/failed）里程碑之前，避免历史编号漂移。
 milestone 是必须交付的关键结果：title 必须描述可判断是否达成的结果条件，
 不写做法、一次尝试，也不写任务或产出物（如「产出测量数据」「搭脚本」）。""",
     ),
@@ -162,18 +165,38 @@ SUBCOMMANDS = {
 """,
     ),
     ("milestone", "add"): (
-        "追加里程碑",
-        "追加一个未开始的里程碑，打印序号。",
+        "追加或插入里程碑",
+        "追加或插入一个未开始的里程碑，打印序号。",
         """向实验追加一个 status 为 not_started 的里程碑，打印其序号（从 1 开始）。
 TITLE 必须非空，描述可判断是否达成的结果条件；不写做法、一次尝试或任务/产出物。
 
 --effort 允许的最大失败次数：>= 0 的整数，或 -1（不达目的誓不罢休）；
 默认 0，表示只尝试一次，失败就放弃并停下任务等用户。
 一个达成 milestone 的方案整体失败后，算一次失败。
+
+--before N 可选：插入到已有里程碑 N 之前，新里程碑占据序号 N，后续序号顺移。
+N 不存在返回 milestone_not_found（退出码 3）；若 N 及其后存在已结束（success/failed）
+的里程碑，则禁止插入（invalid_status_transition，退出码 4）。
+
 新里程碑的 conclusion 和 handoff 为 null。
 
 示例：
   rgraph milestone add 20261221-ant-her-sampling "HER 改动在 3 个 seed 上平均回报提升至少 10%" --effort 1
+  rgraph milestone add 20261221-ant-her-sampling "先在单 seed 复现基线" --effort 0 --before 2
+""",
+    ),
+    ("milestone", "edit"): (
+        "修改里程碑",
+        "修改未结束里程碑的 title 或 effort。",
+        """修改里程碑 N 的标题和/或最大失败次数。
+--title 和 --effort 至少提供一个（否则返回 invalid_arguments，退出码 2）。
+
+只有 not_started、active、paused 状态的里程碑可以修改；
+success、failed 已结束，禁止修改（invalid_status_transition，退出码 4）。
+序号不存在返回 milestone_not_found（退出码 3）。
+
+示例：
+  rgraph milestone edit 20261221-ant-her-sampling 2 --title "单 seed 回报达到 4000" --effort 2
 """,
     ),
     ("milestone", "start"): (
