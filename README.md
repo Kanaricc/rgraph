@@ -78,7 +78,8 @@ create --file PATH
 list
 show ID
 consensus add ID TEXT
-milestone add ID TITLE [--effort N]
+milestone add ID TITLE [--effort N] [--before N]
+milestone edit ID N [--title TITLE] [--effort N]
 milestone start ID N
 milestone pause ID N [--handoff PATH]
 milestone complete ID N --status success|failed --conclusion TEXT --handoff PATH
@@ -87,7 +88,8 @@ milestone complete ID N --status success|failed --conclusion TEXT --handoff PATH
 - `create --file draft.yaml` reads a draft with `id`, `topic`, `description`, and optional `working_dirs`, `resources`, `consensus`, `milestones` (each with `title` and optional `effort`, default `0`), then prints the new id. Use `--file -` to read standard input. See [experiment.example.yaml](experiment.example.yaml).
 - `list` prints id, the first line of the topic, and ended/total milestones (`success` or `failed` count as ended).
 - `show ID` prints the full record.
-- `milestone add` appends a milestone with `status: not_started`; `--effort` sets the allowed failure count.
+- `milestone add` appends a milestone with `status: not_started`; `--effort` sets the allowed failure count, and `--before N` inserts before an existing milestone `N` (disallowed if milestone `N` or any later milestone is already `success` or `failed`).
+- `milestone edit` updates `--title` and/or `--effort` of an unfinished milestone (`not_started`, `active`, or `paused`).
 - `milestone start` sets the status to `active` (also resumes a `paused` milestone).
 - `milestone pause` sets the status to `paused` and optionally records the `handoff` path for the next agent.
 - `milestone complete` writes `status`, `conclusion`, and `handoff`; calling it again overwrites all three.
